@@ -1,0 +1,237 @@
+-- ====================================================================
+-- ULTIMATE HIGH-PERFORMANCE HUB (FLUENT UI ENGINE)
+-- Premium Architecture, Max Stability, & Full Feature Execution
+-- ====================================================================
+
+local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
+local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"))()
+local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"))()
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- Window Setup
+local Window = Fluent:CreateWindow({
+    Title = "Ultimate Premium Hub",
+    SubTitle = "by AI Assistant | High Performance",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(580, 400),
+    Acrylic = true,
+    Theme = "Dark",
+    MinimizeKey = Enum.KeyCode.LeftControl
+})
+
+-- Global States
+local State = {
+    Fly = false,
+    FlySpeed = 50,
+    Noclip = false,
+    InfJump = false,
+    ESP = false,
+    ESPBoxes = {}
+}
+
+-- ====================================================================
+-- CORE FEATURE LOGIC
+-- ====================================================================
+
+-- 1. Noclip Loop
+RunService.Stepped:Connect(function()
+    if State.Noclip and LocalPlayer.Character then
+        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+-- 2. Infinite Jump Logic
+UserInputService.JumpRequest:Connect(function()
+    if State.InfJump and LocalPlayer.Character then
+        local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- 3. Fly Logic
+local flyBV, flyBG
+RunService.RenderStepped:Connect(function()
+    if State.Fly and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = LocalPlayer.Character.HumanoidRootPart
+        if not flyBV then
+            flyBV = Instance.new("BodyVelocity")
+            flyBV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+            flyBV.Parent = hrp
+            
+            flyBG = Instance.new("BodyGyro")
+            flyBG.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+            flyBG.P = 9e4
+            flyBG.Parent = hrp
+        end
+        
+        flyBG.CFrame = Camera.CFrame
+        local moveDir = Vector3.zero
+        
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0, 1, 0) end
+        
+        flyBV.Velocity = moveDir * State.FlySpeed
+    else
+        if flyBV then flyBV:Destroy(); flyBV = nil end
+        if flyBG then flyBG:Destroy(); flyBG = nil end
+    end
+end)
+
+-- 4. Clean ESP System
+local function DrawESP(player)
+    if player == LocalPlayer then return end
+    
+    local box = Drawing.new("Square")
+    box.Visible = false
+    box.Color = Color3.fromRGB(0, 255, 140)
+    box.Thickness = 1.5
+    box.Filled = false
+
+    local connection
+    connection = RunService.RenderStepped:Connect(function()
+        if State.ESP and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChildOfClass("Humanoid") then
+            local hrp = player.Character.HumanoidRootPart
+            local hum = player.Character:FindFirstChildOfClass("Humanoid")
+            
+            if hum.Health > 0 then
+                local vector, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+                if onScreen then
+                    local rootPos = Camera:WorldToViewportPoint(hrp.Position)
+                    local headPos = Camera:WorldToViewportPoint(hrp.Position + Vector3.new(0, 3, 0))
+                    local legPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3.5, 0))
+                    
+                    local height = math.abs(headPos.Y - legPos.Y)
+                    local width = height / 2
+                    
+                    box.Size = Vector2.new(width, height)
+                    box.Position = Vector2.new(rootPos.X - width / 2, rootPos.Y - height / 2)
+                    box.Visible = true
+                    return
+                end
+            end
+        end
+        box.Visible = false
+        if not Players:FindFirstChild(player.Name) then
+            box:Remove()
+            connection:Disconnect()
+        end
+    end)
+    table.insert(State.ESPBoxes, box)
+end
+
+for _, p in pairs(Players:GetPlayers()) do DrawESP(p) end
+Players.PlayerAdded:Connect(DrawESP)
+
+-- ====================================================================
+-- UI TABS & CONTROLS
+-- ====================================================================
+
+local Tabs = {
+    Main = Window:AddTab({ Title = "Player", Icon = "user" }),
+    Movement = Window:AddTab({ Title = "Movement", Icon = "move" }),
+    Visuals = Window:AddTab({ Title = "Visuals", Icon = "eye" }),
+    Settings = Window:AddTab({ Title = "Settings", Icon = "settings" })
+}
+
+-- Movement Tab
+local SpeedSlider = Tabs.Movement:AddSlider("WalkSpeed", {
+    Title = "Player WalkSpeed",
+    Default = 16,
+    Min = 16,
+    Max = 250,
+    Rounding = 0,
+    Callback = function(Value)
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.WalkSpeed = Value
+        end
+    end
+})
+
+local JumpSlider = Tabs.Movement:AddSlider("JumpPower", {
+    Title = "Player JumpPower",
+    Default = 50,
+    Min = 50,
+    Max = 300,
+    Rounding = 0,
+    Callback = function(Value)
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.UseJumpPower = true
+            LocalPlayer.Character.Humanoid.JumpPower = Value
+        end
+    end
+})
+
+Tabs.Movement:AddToggle("InfJump", {
+    Title = "Infinite Jump",
+    Default = false,
+    Callback = function(Value) State.InfJump = Value end
+})
+
+Tabs.Movement:AddToggle("Noclip", {
+    Title = "Noclip (Walk Through Walls)",
+    Default = false,
+    Callback = function(Value) State.Noclip = Value end
+})
+
+Tabs.Movement:AddToggle("FlyMode", {
+    Title = "Fly Mode",
+    Default = false,
+    Callback = function(Value) State.Fly = Value end
+})
+
+Tabs.Movement:AddSlider("FlySpeed", {
+    Title = "Fly Speed",
+    Default = 50,
+    Min = 20,
+    Max = 200,
+    Rounding = 0,
+    Callback = function(Value) State.FlySpeed = Value end
+})
+
+-- Visuals Tab
+Tabs.Visuals:AddToggle("PlayerESP", {
+    Title = "Player Box ESP",
+    Default = false,
+    Callback = function(Value) State.ESP = Value end
+})
+
+Tabs.Visuals:AddSlider("FOV", {
+    Title = "Camera Field of View",
+    Default = 70,
+    Min = 50,
+    Max = 120,
+    Rounding = 0,
+    Callback = function(Value) Camera.FieldOfView = Value end
+})
+
+-- Settings Tab (Auto Save/Load Config)
+SaveManager:SetLibrary(Fluent)
+InterfaceManager:SetLibrary(Fluent)
+SaveManager:IgnoreThemeSettings()
+InterfaceManager:BuildInterfaceSection(Tabs.Settings)
+SaveManager:BuildConfigSection(Tabs.Settings)
+
+Window:SelectTab(1)
+Fluent:Notify({
+    Title = "Script Loaded!",
+    Content = "Ultimate Hub executed successfully with max performance.",
+    Duration = 5
+})
